@@ -1,12 +1,12 @@
 from pydantic import BaseModel, EmailStr, HttpUrl
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
 
 class UserBase(BaseModel):
-    email: Optional[EmailStr] = None
+    email: EmailStr
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    profile_image_url: Optional[HttpUrl] = None
+    profile_image_url: Optional[str] = None
     username: Optional[str] = None
 
 class UserCreate(UserBase):
@@ -25,7 +25,7 @@ class UserResponse(UserBase):
     clerk_id: str
     is_active: bool
     created_at: datetime
-    updated_at: Optional[datetime]
+    updated_at: datetime
 
     class Config:
         from_attributes = True

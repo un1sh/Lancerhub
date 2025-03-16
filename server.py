@@ -1,8 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.webhooks import webhooks
+from app.api.endpoints import webhooks, kyc, users, ads, freelancerprofiles
 from app.core.config import settings
-from app.api.endpoints import users  # Import the routers
 from datetime import datetime
 
 app = FastAPI(
@@ -13,16 +12,19 @@ app = FastAPI(
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Include routers
-app.include_router(users.router, prefix=f"{settings.API_V1_STR}/users", tags=["users"])
-# app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
-app.include_router(webhooks.router, prefix="/api/webhooks", tags=["webhooks"])
+app.include_router(users.router, prefix="/users", tags=["users"])
+app.include_router(freelancerprofiles.router, prefix="/freelancerprofiles", tags=["freelancerprofiles"]) 
+app.include_router(ads.router, prefix="/ads", tags=["ads"])
+app.include_router(webhooks.router, prefix="/api", tags=["webhooks"])
+app.include_router(kyc.router, prefix="/kyc", tags=["kyc"])
+
 
 @app.get("/health")
 def health_check():
@@ -32,6 +34,10 @@ def health_check():
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION
     }
+
+@app.get("/")
+def root():
+    return {"message": "Hello World"}
 
 if __name__ == "__main__":
     import uvicorn
