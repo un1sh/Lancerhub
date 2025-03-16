@@ -3,7 +3,6 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LancerHub API"
     VERSION: str = "1.0.0"
-    API_V1_STR: str = "/api/v1"
     
     # Database settings
     POSTGRES_SERVER: str
@@ -17,7 +16,7 @@ class Settings(BaseSettings):
     CLERK_PUBLISHABLE_KEY: str | None = None
     
     # Add the signing secret key field
-    signing_secret_key: str
+    CLERK_WEBHOOK_SECRET: str
     
     class Config:
         env_file = ".env"

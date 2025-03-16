@@ -1,22 +1,29 @@
 from pydantic import BaseModel
 from datetime import datetime
-from typing import List, Optional
+from typing import Optional
+from app.schemas.user import UserResponse
 
 class AdBase(BaseModel):
     title: str
     description: str
     price: float
-    location: str
-    service_area: str
-    category_id: int
 
 class AdCreate(AdBase):
-    pass
+    freelancer_id: str
+
+class AdUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    price: Optional[float] = None
 
 class AdResponse(AdBase):
-    id: int
+    id: str
+    freelancer_id: str
     created_at: datetime
-    user_id: int
-    
+    updated_at: Optional[datetime]
+
     class Config:
-        from_attributes = True 
+        from_attributes = True
+
+class AdWithFreelancerResponse(AdResponse):
+    freelancer: UserResponse 

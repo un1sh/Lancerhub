@@ -16,21 +16,41 @@ def get_current_user(
     user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    return user
+    return {
+        "id": str(user.id),
+        "clerk_id": user.clerk_id,
+        "email": user.email,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "profile_image_url": user.profile_image_url,
+        "username": user.username,
+        "is_active": user.is_active,
+        "created_at": user.created_at,
+        "updated_at": user.updated_at,
+    }
 
-@router.patch("/me", response_model=UserResponse)
-def update_user(
-    *,
-    db: Session = Depends(deps.get_db),
-    clerk_id: str,
-    user_in: UserUpdate
-) -> Any:
-    """Update user details"""
-    user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    user = user_crud.update(db, db_obj=user, obj_in=user_in)
-    return user
+# @router.patch("/users/me", response_model=UserResponse)
+# async def update_user_me(
+#     *,
+#     db: Session = Depends(deps.get_db),
+#     clerk_id: str,
+#     user_in: UserUpdate,
+# ):
+#     print(f"Searching for user with clerk_id: {clerk_id}")  # Log the clerk_id
+#     user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
+#     if not user:
+#         print(f"User not found with clerk_id: {clerk_id}")  # Log if user is not found
+#         raise HTTPException(status_code=404, detail="User not found")
+#     updated_user = user_crud.update(db, db_obj=user, obj_in=user_in)
+#     return {
+#         "id": str(updated_user.id),
+#         "clerk_id": updated_user.clerk_id,
+#         "email": updated_user.email,
+#         "first_name": updated_user.first_name,
+#         "last_name": updated_user.last_name,
+#         "profile_image_url": updated_user.profile_image_url,
+#         "username": updated_user.username,
+#     }
 
 @router.get("/check/{clerk_id}")
 def check_user_exists(
