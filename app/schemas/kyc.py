@@ -1,7 +1,6 @@
 from pydantic import BaseModel
 from datetime import date
 from typing import Optional
-from fastapi import UploadFile
 
 class KYCCreate(BaseModel):
     full_name: str
@@ -14,10 +13,11 @@ class KYCCreate(BaseModel):
     country: str
     id_type: str
     id_number: str
-    id_front: UploadFile  # Use UploadFile for file uploads
-    id_back: UploadFile  # Use UploadFile for file uploads
+    id_front: str  # Change from UploadFile to str
+    id_back: str   # Change from UploadFile to str
     occupation: str
     source_of_funds: str
+    verification_status: str
 
 class KYCResponse(BaseModel):
     id: int

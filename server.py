@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.endpoints import webhooks, kyc, users, ads, freelancerprofiles
+from app.api.endpoints import freelancer, webhooks, kyc, users, ads, categories
 from app.core.config import settings
 from datetime import datetime
 
@@ -20,10 +20,11 @@ app.add_middleware(
 
 # Include routers
 app.include_router(users.router, prefix="/users", tags=["users"])
-app.include_router(freelancerprofiles.router, prefix="/freelancerprofiles", tags=["freelancerprofiles"]) 
+app.include_router(freelancer.router, prefix="/freelancer", tags=["freelancer"]) 
 app.include_router(ads.router, prefix="/ads", tags=["ads"])
 app.include_router(webhooks.router, prefix="/api", tags=["webhooks"])
 app.include_router(kyc.router, prefix="/kyc", tags=["kyc"])
+app.include_router(categories.router, prefix="/api", tags=["categories"])
 
 
 @app.get("/health")
