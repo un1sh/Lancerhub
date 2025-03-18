@@ -7,6 +7,7 @@ from app.schemas.freelancer import FreelancerProfileCreate, FreelancerProfileUpd
 from app.crud.freelancerprofile import freelancerprofile_crud
 from app.crud.user import user_crud
 from app.models.freelancerprofile import FreelancerProfile
+import traceback  # Import traceback for detailed error logging
 
 router = APIRouter()
 
@@ -17,33 +18,41 @@ def check_freelancer_profile(
 ) -> Any:
     """Check if the user has a freelancer profile and return the profile if it exists"""
     try:
+        print(f"Fetching user with clerk_id: {clerk_id}")
         user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
         if not user:
+            print("User not found")
             return JSONResponse(status_code=404, content={"error": "User not found"})
 
-        if user.freelancerprofile:
-            # Load the freelancer profile with categories
-            freelancer_profile = (
-                db.query(FreelancerProfile)
-                .options(joinedload(FreelancerProfile.categories))
-                .filter(FreelancerProfile.id == user.freelancerprofile.id)
-                .first()
-            )
-            # Extract category names as a list of strings
-            category_names = [category.name for category in freelancer_profile.categories]
-            return FreelancerProfileResponse(
-                id=freelancer_profile.id,
-                user_id=freelancer_profile.user_id,
-                bio=freelancer_profile.bio,
-                location=freelancer_profile.location,
-                portfolio_url=freelancer_profile.portfolio_url,
-                rating=freelancer_profile.rating,
-                total_reviews=freelancer_profile.total_reviews,
-                categories=category_names  # Pass the list of category names
-            )
-        return False  # Return False if no profile exists
+        # Ensure the user has a freelancer profile
+        freelancer_profile = (
+            db.query(FreelancerProfile)
+            .options(joinedload(FreelancerProfile.categories))
+            .filter(FreelancerProfile.user_id == user.id)
+            .first()
+        )
+        if not freelancer_profile:
+            print("Freelancer profile not found")
+            return JSONResponse(status_code=404, content={"error": "Freelancer profile not found"})
+
+        # Extract category names as a list of strings
+        category_names = [category.name for category in freelancer_profile.categories]
+        return FreelancerProfileResponse(
+            id=freelancer_profile.id,
+            user_id=freelancer_profile.user_id,
+            bio=freelancer_profile.bio,
+            location=freelancer_profile.location,
+            portfolio_url=freelancer_profile.portfolio_url,
+            rating=freelancer_profile.rating,
+            total_reviews=freelancer_profile.total_reviews,
+            categories=category_names,  # Pass the list of category names
+            kyc_verified=freelancer_profile.kyc_verified  # Include the kyc_verified field
+        )
     except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})  # Return False if no profile exists
+        # Log the error for debugging
+        print(f"Error fetching freelancer profile: {str(e)}")
+        traceback.print_exc()  # Print the full traceback for detailed debugging
+        return JSONResponse(status_code=500, content={"error": "Internal server error"})
 
 @router.post("/{clerk_id}/freelancer-profile", response_model=FreelancerProfileResponse)
 def create_freelancer_profile(
@@ -70,6 +79,7 @@ def update_freelancer_profile(
     db: Session = Depends(deps.get_db)
 ) -> Any:
     """Update an existing freelancer profile for the user"""
+    print("Received payload:", profile_in.dict())  # Log the received payload
     user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -92,5 +102,6 @@ def update_freelancer_profile(
         portfolio_url=updated_profile.portfolio_url,
         rating=updated_profile.rating,
         total_reviews=updated_profile.total_reviews,
-        categories=category_names  # Pass the list of category names
+        categories=category_names,  # Pass the list of category names
+        kyc_verified=updated_profile.kyc_verified  # Include the kyc_verified field
     ) 

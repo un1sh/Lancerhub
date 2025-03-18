@@ -12,7 +12,7 @@ class FreelancerProfile(Base):
     location = Column(String, nullable=True)  # Store as "lat,lng" string
     portfolio_url = Column(String, nullable=True)
     experience = Column(Integer, nullable=True)  # Store as an integer
-    kyc_verified = Column(Boolean, default=False)  # Store as a boolean
+    kyc_verified = Column(String, default="false", nullable=False)  # Store as a string ("pending", "approved", "rejected", or "false")
     rating = Column(Float, nullable=True)
     total_reviews = Column(Integer, nullable=True)
 

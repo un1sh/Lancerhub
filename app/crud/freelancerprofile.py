@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from app.models.freelancerprofile import FreelancerProfile
 from app.models.category import Category
+from app.models.kyc import KYC
 from app.schemas.freelancer import FreelancerProfileCreate, FreelancerProfileUpdate
 
 class CRUDFreelancerProfile:
@@ -10,9 +11,19 @@ class CRUDFreelancerProfile:
     def get_by_user_id(self, db: Session, user_id: int) -> FreelancerProfile:
         return db.query(FreelancerProfile).filter(FreelancerProfile.user_id == user_id).first()
 
+    def _get_kyc_status(self, db: Session, user_id: int) -> str:
+        """Fetch the KYC status for a given user."""
+        kyc = db.query(KYC).filter(KYC.user_id == user_id).first()
+        if kyc:
+            return kyc.verification_status
+        return "false"  # No KYC record exists
+
     def create(self, db: Session, obj_in: FreelancerProfileCreate, user_id: int) -> FreelancerProfile:
         # Convert HttpUrl to string
         portfolio_url = str(obj_in.portfolio_url) if obj_in.portfolio_url else None
+
+        # Fetch the KYC status
+        kyc_status = self._get_kyc_status(db, user_id)
 
         db_obj = FreelancerProfile(
             user_id=user_id,
@@ -20,7 +31,7 @@ class CRUDFreelancerProfile:
             location=obj_in.location,  # Store as "lat,lng" string
             portfolio_url=portfolio_url,  # Store as a string
             experience=obj_in.experience,  # Store as an integer
-            kyc_verified=obj_in.kyc_verified  # Store as a boolean
+            kyc_verified=kyc_status  # Set based on KYC status
         )
 
         # Associate categories (skills) with the profile
@@ -59,6 +70,11 @@ class CRUDFreelancerProfile:
                 db_obj.categories = categories
             else:
                 setattr(db_obj, field, update_data[field])
+
+        # Sync the kyc_verified field with the KYC status
+        kyc_status = self._get_kyc_status(db, db_obj.user_id)
+        db_obj.kyc_verified = kyc_status
+
         db.add(db_obj)
         db.commit()
         db.refresh(db_obj)

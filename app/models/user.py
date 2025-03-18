@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.db.base import Base
@@ -22,3 +22,6 @@ class User(Base):
 
     # Relationship to FreelancerProfile
     freelancerprofile = relationship("FreelancerProfile", back_populates="user", uselist=False, lazy="select")
+
+    # Relationship to KYC
+    kyc = relationship("KYC", back_populates="user", uselist=False)
