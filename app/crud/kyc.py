@@ -1,9 +1,11 @@
 from sqlalchemy.orm import Session
 from app.models.kyc import KYC
 from app.schemas.kyc import KYCCreate
+from app.utils.logger import logger
 
 class CRUDKYC:
     def create(self, db: Session, obj_in: KYCCreate, user_id: int) -> KYC:
+        logger.info("Creating KYC", extra={"obj_in": obj_in.dict(), "user_id": user_id})
         db_obj = KYC(
             user_id=user_id,
             full_name=obj_in.full_name,
@@ -25,6 +27,7 @@ class CRUDKYC:
         db.add(db_obj)
         db.commit()
         db.refresh(db_obj)
+        logger.info("KYC created successfully", extra={"db_obj": db_obj})
         return db_obj
 
 kyc_crud = CRUDKYC() 

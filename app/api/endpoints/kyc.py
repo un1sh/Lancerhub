@@ -8,11 +8,12 @@ import os
 from datetime import date
 from typing import Annotated, Any
 import traceback  # Import traceback for detailed error logging
+from app.utils.logger import logger
 
 router = APIRouter()
 
 # Define the directory to store uploaded files
-UPLOAD_DIR = "uploads"
+UPLOAD_DIR = "uploads/kyc"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 @router.post("/{clerk_id}/kyc", response_model=KYCResponse)
@@ -36,15 +37,15 @@ async def submit_kyc(
 ) -> Any:
     """Submit KYC details for the user"""
     try:
-        print(f"Processing KYC for clerk_id: {clerk_id}")
+        logger.info(f"Processing KYC for clerk_id: {clerk_id}")
         
         # Fetch the user
         user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
         if not user:
-            print("User not found")
+            logger.error("User not found", extra={"clerk_id": clerk_id})
             raise HTTPException(status_code=404, detail="User not found")
         if user.kyc:
-            print("KYC already submitted")
+            logger.error("KYC already submitted", extra={"clerk_id": clerk_id})
             raise HTTPException(status_code=400, detail="KYC already submitted")
 
         # Save uploaded files
@@ -56,7 +57,7 @@ async def submit_kyc(
         with open(id_back_path, "wb") as buffer:
             buffer.write(await id_back.read())
 
-        print(f"Files saved: {id_front_path}, {id_back_path}")
+        logger.info(f"Files saved: {id_front_path}, {id_back_path}")
 
         # Create the KYC record
         kyc_in = KYCCreate(
@@ -77,10 +78,10 @@ async def submit_kyc(
             verification_status="pending"
         )
         kyc = kyc_crud.create(db, obj_in=kyc_in, user_id=user.id)
-        print("KYC record created successfully")
+        logger.info("KYC record created successfully", extra={"clerk_id": clerk_id})
         return kyc
     except Exception as e:
         # Log the error for debugging
-        print(f"Error submitting KYC: {str(e)}")
+        logger.error(f"Error submitting KYC: {str(e)}")
         traceback.print_exc()  # Print the full traceback for detailed debugging
         raise HTTPException(status_code=500, detail="Internal server error") 

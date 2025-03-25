@@ -4,7 +4,7 @@ from typing import Any
 from app.api import deps
 from app.schemas.user import UserCreate, UserResponse, UserUpdate
 from app.crud.user import user_crud
-
+from app.utils.logger import logger
 router = APIRouter()
 
 @router.get("/me", response_model=UserResponse)
@@ -13,8 +13,10 @@ def get_current_user(
     db: Session = Depends(deps.get_db)
 ) -> Any:
     """Get current user details"""
+    logger.info("Getting current user details", extra={"clerk_id": clerk_id})
     user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
     if not user:
+        logger.error("User not found", extra={"clerk_id": clerk_id})
         raise HTTPException(status_code=404, detail="User not found")
     return {
         "id": str(user.id),
@@ -58,5 +60,9 @@ def check_user_exists(
     db: Session = Depends(deps.get_db)
 ) -> Any:
     """Check if user exists in database"""
+    logger.info("Checking if user exists in database", extra={"clerk_id": clerk_id})
     user = user_crud.get_by_clerk_id(db, clerk_id=clerk_id)
+    if not user:
+        logger.error("User not found", extra={"clerk_id": clerk_id})
+        raise HTTPException(status_code=404, detail="User not found")
     return {"exists": user is not None}

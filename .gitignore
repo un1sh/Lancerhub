@@ -9,3 +9,5 @@
 /uploads/*
 /uploads/
 /venv/
+/logs/*
+/logs/

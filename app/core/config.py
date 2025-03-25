@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     
     # Add the signing secret key field
     CLERK_WEBHOOK_SECRET: str
+
+    # Cloudinary settings
+    CLOUDINARY_CLOUD_NAME: str
+    CLOUDINARY_API_KEY: str
+    CLOUDINARY_API_SECRET: str
+    CLOUDINARY_URL: str
     
     class Config:
         env_file = ".env"
