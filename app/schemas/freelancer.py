@@ -1,7 +1,7 @@
 from pydantic import BaseModel, HttpUrl
-from typing import Optional, List
+from typing import Optional, List, Dict
 from app.schemas.category import CategoryResponse
-from datetime import date
+from datetime import date, datetime
 
 class FreelancerProfileBase(BaseModel):
     bio: Optional[str] = None
@@ -26,16 +26,47 @@ class FreelancerProfileUpdate(BaseModel):
     rating: Optional[float] = None
     total_reviews: Optional[int] = None
 
-class FreelancerProfileResponse(FreelancerProfileBase):
-    id: int
-    user_id: int
-    bio: Optional[str]
-    location: Optional[str]  # Store as "lat,lng" string
-    portfolio_url: Optional[HttpUrl]
-    rating: Optional[float]
-    total_reviews: Optional[int]
-    categories: List[str]  # List of category names
-    kyc_verified: str  # Add this line to include the KYC status
+class FreelancerProfileResponse(BaseModel):
+    id: str
+    user_id: str
+    freelancer_id: str  # Add freelancer_id field
+    bio: Optional[str] = None
+    location: Optional[str] = None
+    portfolio_url: Optional[HttpUrl] = None
+    rating: Optional[float] = None
+    total_reviews: Optional[int] = None
+    categories: List[str] = []
+    kyc_verified: bool = False
 
     class Config:
-        orm_mode = True 
+        from_attributes = True
+
+class UserBase(BaseModel):
+    id: str
+    email: str
+    name: str  # Changed from full_name to name
+    is_active: bool
+
+class AdBase(BaseModel):
+    id: str
+    title: str
+    description: str
+    price: float
+    status: str
+    created_at: datetime
+    images: List[str]
+
+class FreelancerDetailResponse(BaseModel):
+    id: str
+    user: UserBase
+    bio: Optional[str] = None
+    location: Optional[str] = None
+    portfolio_url: Optional[HttpUrl] = None
+    rating: Optional[float] = None
+    total_reviews: Optional[int] = None
+    categories: List[str] = []
+    kyc_verified: bool = False
+    ads: List[AdBase] = []
+
+    class Config:
+        from_attributes = True 

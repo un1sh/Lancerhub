@@ -1,7 +1,8 @@
 from sqlalchemy import Column, Integer, String
 from sqlalchemy.orm import relationship
 from app.db.base import Base
-from app.models.freelancerprofile_category import freelancerprofile_category  # Import the association table
+from app.models.freelancer_category import FreelancerCategory
+from app.models.associations import ad_category_association  # Import from the new module
 
 class Category(Base):
     __tablename__ = "categories"
@@ -10,7 +11,7 @@ class Category(Base):
     name = Column(String, unique=True, nullable=False)  # The category name is the skill
 
     # Relationship to Ads
-    ads = relationship("Ad", back_populates="category")
-
+    ads = relationship("Ad", secondary=ad_category_association, back_populates="categories")
+    
     # Relationship to FreelancerProfile
-    freelancerprofiles = relationship("FreelancerProfile", secondary=freelancerprofile_category, back_populates="categories") 
+    freelancer_categories = relationship("FreelancerCategory", back_populates="category") 

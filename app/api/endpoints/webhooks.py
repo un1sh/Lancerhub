@@ -7,6 +7,8 @@ from app.db.session import get_db
 from app.crud.user import user_crud
 from app.schemas.user import UserCreate
 from sqlalchemy.orm import Session
+import httpx
+
 
 router = APIRouter()
 
