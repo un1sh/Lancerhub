@@ -20,12 +20,18 @@ class UserCreate(UserBase):
 class UserUpdate(UserBase):
     pass
 
-class UserResponse(UserBase):
+class UserResponse(BaseModel):
     id: str
     clerk_id: str
+    email: str
+    first_name: str
+    last_name: str
+    profile_image_url: str
+    username: Optional[str] = None
     is_active: bool
     created_at: datetime
-    updated_at: datetime
+    updated_at: Optional[datetime]
+    location: Optional[str] = None
 
     class Config:
         from_attributes = True

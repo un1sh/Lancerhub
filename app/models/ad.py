@@ -20,14 +20,14 @@ class Ad(Base):
     price = Column(Float, nullable=False)
     freelancer_id = Column(Integer, ForeignKey("freelancerprofiles.id"))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     status = Column(Enum(AdStatus), default=AdStatus.active, nullable=False)
     travel_distance = Column(Integer)
     images = Column(Text)  # Store image paths as a JSON string
     
     # Relationships
     bookings = relationship("Booking", back_populates="ad")
-    reviews = relationship("Review", back_populates="ad")
+    reviews = relationship("Review", back_populates="ad", cascade="all, delete-orphan")
     # Relationship to User (use string-based relationship)
     freelancer = relationship("FreelancerProfile", back_populates="ads")
     # Relationship to Category

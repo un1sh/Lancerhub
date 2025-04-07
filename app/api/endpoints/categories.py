@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from app.api import deps
 from app.models.category import Category
-from app.models.freelancer_category import FreelancerCategory
+from app.models.freelancer_category import freelancer_category_association
 from app.schemas.category import CategoryCreate, CategoryResponse
 from app.core.security import get_current_user
 from app.models.user import User
@@ -44,8 +44,8 @@ def create_category(
     db.refresh(new_category)
     logger.info("Category created successfully", extra={"category_id": new_category.id})
     # Map the new category to the current freelancer
-    freelancer_category = FreelancerCategory(
-        freelancer_id=current_user.id,
+    freelancer_category = freelancer_category_association.insert().values(
+        freelancer_profile_id=current_user.id,
         category_id=new_category.id
     )
     db.add(freelancer_category)

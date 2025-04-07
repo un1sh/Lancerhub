@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     CLOUDINARY_API_KEY: str
     CLOUDINARY_API_SECRET: str
     CLOUDINARY_URL: str
+
+    # Stripe settings
+    STRIPE_SECRET_KEY: str
+    STRIPE_PUBLISHABLE_KEY: str | None = None
     
     class Config:
         env_file = ".env"

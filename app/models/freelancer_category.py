@@ -1,12 +1,10 @@
-from sqlalchemy.orm import relationship
-from sqlalchemy import Column, Integer, ForeignKey
+from sqlalchemy import Table, Column, Integer, ForeignKey
 from app.db.base import Base
 
-class FreelancerCategory(Base):
-    __tablename__ = "freelancerprofile_category"
-
-    freelancerprofile_id = Column(Integer, ForeignKey("freelancerprofiles.id"), primary_key=True)
-    category_id = Column(Integer, ForeignKey("categories.id"), primary_key=True)
-
-    freelancerprofile = relationship("FreelancerProfile", back_populates="freelancer_categories")
-    category = relationship("Category", back_populates="freelancer_categories") 
+# Association table for many-to-many relationship between FreelancerProfile and Category
+freelancer_category_association = Table(
+    'freelancerprofile_category_association',
+    Base.metadata,
+    Column('freelancer_profile_id', Integer, ForeignKey('freelancerprofiles.id', ondelete='CASCADE'), primary_key=True),
+    Column('category_id', Integer, ForeignKey('categories.id', ondelete='CASCADE'), primary_key=True)
+) 

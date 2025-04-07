@@ -1,7 +1,9 @@
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, HttpUrl, EmailStr, Field
 from typing import Optional, List, Dict
 from app.schemas.category import CategoryResponse
 from datetime import date, datetime
+from app.schemas.user import UserBase, UserResponse
+from app.schemas.review import ReviewResponse
 
 class FreelancerProfileBase(BaseModel):
     bio: Optional[str] = None
@@ -41,20 +43,25 @@ class FreelancerProfileResponse(BaseModel):
     class Config:
         from_attributes = True
 
-class UserBase(BaseModel):
-    id: str
-    email: str
-    name: str  # Changed from full_name to name
-    is_active: bool
-
 class AdBase(BaseModel):
+    id: str
+    title: str
+
+# New schema for enriched Ad details within FreelancerDetailResponse
+class EnrichedAdResponse(BaseModel):
     id: str
     title: str
     description: str
     price: float
-    status: str
+    status: str # Or use AdStatus enum if available/imported
     created_at: datetime
     images: List[str]
+    categories: List[str] # Add categories to ad details
+    total_ratings: int
+    average_rating: float = Field(default=0.0)
+
+    class Config:
+        from_attributes = True
 
 class FreelancerDetailResponse(BaseModel):
     id: str
@@ -62,11 +69,20 @@ class FreelancerDetailResponse(BaseModel):
     bio: Optional[str] = None
     location: Optional[str] = None
     portfolio_url: Optional[HttpUrl] = None
-    rating: Optional[float] = None
-    total_reviews: Optional[int] = None
+    average_rating: float = Field(default=0.0) # Add overall average rating
+    total_ratings: int # Add overall total ratings
     categories: List[str] = []
     kyc_verified: bool = False
-    ads: List[AdBase] = []
+    ads: List[EnrichedAdResponse] = [] # Use the new enriched ad schema
+
+    class Config:
+        from_attributes = True
+
+# New schema for the freelancer ratings response
+class FreelancerRatingsResponse(BaseModel):
+    total_ratings: int
+    average_rating: float = Field(default=0.0) # Default to 0 if no ratings
+    reviews: List[ReviewResponse]
 
     class Config:
         from_attributes = True 

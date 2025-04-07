@@ -1,8 +1,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.endpoints import freelancer, webhooks, kyc, users, ads, categories, cloudinary, search
+from app.api.endpoints import freelancer, webhooks, kyc, users, ads, categories, cloudinary, search, booking, payment, reviews
 from app.core.config import settings
 from datetime import datetime
+import socketio
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -14,6 +16,8 @@ origins = [
     "http://localhost:5000",
     "*"
 ]
+sio = socketio.AsyncServer(async_mode='asgi', cors_allowed_origins=['http://localhost:5173'])
+socket_app = socketio.ASGIApp(sio, app)
 
 # Add CORS middleware
 app.add_middleware(
@@ -33,6 +37,9 @@ app.include_router(kyc.router, prefix="/kyc", tags=["kyc"])
 app.include_router(categories.router, prefix="/api", tags=["categories"])
 app.include_router(cloudinary.router, prefix="/api", tags=["cloudinary"])
 app.include_router(search.router, prefix="/search", tags=["search"])
+app.include_router(booking.router, prefix="/booking", tags=["booking"])
+app.include_router(payment.router, prefix="/payment", tags=["payments"])
+app.include_router(reviews.router, prefix="/reviews", tags=["reviews"]) 
 
 @app.get("/health")
 def health_check():
