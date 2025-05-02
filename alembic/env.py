@@ -10,8 +10,9 @@ from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 from alembic import context
 from app.core.config import settings
-from app.models.user import User  # Import all models here
+from app.models import *  # Import all models here
 from app.db.base import Base
+import app.models
 
 # this is the Alembic Config object
 config = context.config

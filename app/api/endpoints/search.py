@@ -17,39 +17,56 @@ router = APIRouter()
 
 @router.get("/ads", response_model=List[AdResponse])
 def search_ads(
-    query: str = Query(None, description="Search query for title, description or category"),
+    query: Optional[str] = Query(None, description="Search query for title, description or category"),
     category: Optional[str] = Query(None, description="Filter by specific category"),
+    min_price: Optional[float] = Query(None, description="Minimum price filter", ge=0),
+    max_price: Optional[float] = Query(None, description="Maximum price filter", ge=0),
     db: Session = Depends(deps.get_db)
 ) -> List[AdResponse]:
     """
     Search ads based on title, description, and categories.
-    Optionally filter by specific category.
+    Optionally filter by specific category and price range.
     """
-    logger.info("Searching ads", extra={"query": query, "category": category})
+    logger.info("Searching ads", extra={
+        "query": query, 
+        "category": category,
+        "min_price": min_price,
+        "max_price": max_price
+    })
     
     try:
-        # Start with base query
+        # Start with base query, joining freelancer and loading categories
         ads_query = (
             db.query(Ad)
-            .join(Ad.freelancer)  # Join with FreelancerProfile using the relationship
             .options(
-                joinedload(Ad.freelancer),  # Load the freelancer relationship
-                joinedload(Ad.categories)    # Load the categories relationship
+                joinedload(Ad.freelancer), # Load freelancer details if needed by response
+                joinedload(Ad.categories)   # Always load categories for filtering/response
             )
         )
 
-        # Apply search filters if query is provided
+        # Apply text search filter if query is provided
         if query:
             search_filter = or_(
                 Ad.title.ilike(f"%{query}%"),
                 Ad.description.ilike(f"%{query}%"),
-                Category.name.ilike(f"%{query}%")
+                # Join categories only when needed for text search on category name
+                Ad.categories.any(Category.name.ilike(f"%{query}%")) 
             )
-            ads_query = ads_query.join(Ad.categories).filter(search_filter)
+            ads_query = ads_query.filter(search_filter)
 
-        # Apply category filter if provided
+        # Apply specific category filter if provided
         if category:
+             # Join categories only when needed for category filter
             ads_query = ads_query.join(Ad.categories).filter(Category.name == category)
+            
+        # Apply price filters
+        if min_price is not None:
+            logger.info(f"Applying min_price filter: {min_price}")
+            ads_query = ads_query.filter(Ad.price >= min_price)
+        
+        if max_price is not None:
+            logger.info(f"Applying max_price filter: {max_price}")
+            ads_query = ads_query.filter(Ad.price <= max_price)
 
         # Execute query
         ads = ads_query.all()

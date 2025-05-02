@@ -11,7 +11,7 @@ class FreelancerProfileBase(BaseModel):
     portfolio_url: Optional[HttpUrl] = None  # Expect a valid URL
     category_names: Optional[List[str]] = None  # List of category names (skills)
     experience: Optional[int] = None  # Years of experience
-    kyc_verified: Optional[bool] = False  # KYC status
+    kyc_verified: Optional[str] = "not verified"  # KYC status as string enum: "verified", "pending", "not verified"
     rating: Optional[float] = None
     total_reviews: Optional[int] = None
 
@@ -38,7 +38,7 @@ class FreelancerProfileResponse(BaseModel):
     rating: Optional[float] = None
     total_reviews: Optional[int] = None
     categories: List[str] = []
-    kyc_verified: bool = False
+    kyc_verified: str = "not verified"  # Changed from boolean to string enum
 
     class Config:
         from_attributes = True
@@ -68,12 +68,14 @@ class FreelancerDetailResponse(BaseModel):
     user: UserBase
     bio: Optional[str] = None
     location: Optional[str] = None
-    portfolio_url: Optional[HttpUrl] = None
-    average_rating: float = Field(default=0.0) # Add overall average rating
-    total_ratings: int # Add overall total ratings
+    portfolio_url: Optional[str] = None
+    average_rating: float = Field(default=0.0)
+    total_ratings: int
+    rating_distribution: Dict[str, int] = Field(default_factory=lambda: {"5": 0, "4": 0, "3": 0, "2": 0, "1": 0})
     categories: List[str] = []
-    kyc_verified: bool = False
-    ads: List[EnrichedAdResponse] = [] # Use the new enriched ad schema
+    kyc_verified: str = "not verified"  # Changed from boolean to string enum
+    ads: List[EnrichedAdResponse] = []
+    reviews: List[ReviewResponse] = []
 
     class Config:
         from_attributes = True
@@ -85,4 +87,12 @@ class FreelancerRatingsResponse(BaseModel):
     reviews: List[ReviewResponse]
 
     class Config:
-        from_attributes = True 
+        from_attributes = True
+
+# New schema for freelancer dashboard stats
+class FreelancerDashboardStats(BaseModel):
+    totalServices: int
+    activeBookings: int
+    totalEarnings: float
+
+# ... (keep FreelancerRatingsResponse if still needed) 

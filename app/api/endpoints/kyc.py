@@ -1,14 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from sqlalchemy.orm import Session
 from app.api import deps
-from app.schemas.kyc import KYCCreate, KYCResponse
+from app.schemas.kyc import KYCCreate, KYCResponse, KYCStatusResponse
 from app.crud.kyc import kyc_crud
 from app.crud.user import user_crud
+from app.models.user import User
 import os
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any
 import traceback  # Import traceback for detailed error logging
 from app.utils.logger import logger
+from app.core.config import settings
+from pydantic import HttpUrl
 
 router = APIRouter()
 
@@ -16,8 +19,99 @@ router = APIRouter()
 UPLOAD_DIR = "uploads/kyc"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+@router.post("/submit", response_model=KYCResponse, status_code=status.HTTP_201_CREATED)
+def submit_kyc(
+    *,
+    kyc_in: KYCCreate,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user)
+) -> Any:
+    """
+    Submit KYC verification documents and information.
+    """
+    try:
+        logger.info("Processing KYC submission", extra={"user_id": current_user.id})
+        
+        # Check if user has already submitted KYC
+        existing_kyc = kyc_crud.get_by_user_id(db, user_id=current_user.id)
+        if existing_kyc and existing_kyc.verification_status == "pending":
+            logger.warning("User already has a pending KYC verification", extra={"user_id": current_user.id})
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You already have a pending KYC verification"
+            )
+            
+        # Verify that URLs are from trusted domains (Cloudinary)
+        validate_cloudinary_urls(kyc_in)
+            
+        # Create KYC record
+        kyc = kyc_crud.create(db, obj_in=kyc_in, user_id=current_user.id)
+        logger.info("KYC submission successful", extra={"kyc_id": kyc.id, "user_id": current_user.id})
+        
+        return kyc
+        
+    except ValueError as e:
+        logger.error(f"Validation error in KYC submission: {str(e)}", extra={"user_id": current_user.id})
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error submitting KYC: {str(e)}")
+        traceback.print_exc()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="An error occurred while processing your KYC submission")
+
+
+@router.get("/status", response_model=KYCStatusResponse)
+def get_kyc_status(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user)
+) -> Any:
+    """
+    Get the status of the current user's KYC verification.
+    """
+    logger.info("Getting KYC status", extra={"user_id": current_user.id})
+    
+    # Get the latest KYC submission for the user
+    kyc = kyc_crud.get_by_user_id(db, user_id=current_user.id)
+    
+    if not kyc:
+        logger.info("No KYC submission found", extra={"user_id": current_user.id})
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No KYC verification has been submitted"
+        )
+    
+    # Return the status response
+    return KYCStatusResponse(
+        verification_status=kyc.verification_status,
+        rejection_reason=kyc.rejection_reason if kyc.verification_status == "rejected" else None,
+        submitted_at=kyc.created_at
+    )
+
+
+# Helper Functions
+def validate_cloudinary_urls(kyc_data: KYCCreate) -> None:
+    """
+    Validate that all image URLs are from Cloudinary.
+    """
+    cloudinary_domain = "res.cloudinary.com"
+    
+    # Validate front ID URL
+    front_url = str(kyc_data.id_front_url)
+    if cloudinary_domain not in front_url:
+        raise ValueError("ID front image must be hosted on Cloudinary")
+        
+    # Validate back ID URL
+    back_url = str(kyc_data.id_back_url)
+    if cloudinary_domain not in back_url:
+        raise ValueError("ID back image must be hosted on Cloudinary")
+        
+    # Validate selfie URL if provided
+    if kyc_data.selfie_url:
+        selfie_url = str(kyc_data.selfie_url)
+        if cloudinary_domain not in selfie_url:
+            raise ValueError("Selfie image must be hosted on Cloudinary")
+
 @router.post("/{clerk_id}/kyc", response_model=KYCResponse)
-async def submit_kyc(
+async def submit_kyc_old(
     clerk_id: str,
     full_name: Annotated[str, Form()],
     dob: Annotated[date, Form()],

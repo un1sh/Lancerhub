@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from datetime import timedelta
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LancerHub API"
@@ -27,6 +28,11 @@ class Settings(BaseSettings):
     # Stripe settings
     STRIPE_SECRET_KEY: str
     STRIPE_PUBLISHABLE_KEY: str | None = None
+    
+    # JWT settings
+    SECRET_KEY: str
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
     
     class Config:
         env_file = ".env"

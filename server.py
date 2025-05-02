@@ -1,6 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.endpoints import freelancer, webhooks, kyc, users, ads, categories, cloudinary, search, booking, payment, reviews
+from app.api.endpoints import freelancer, webhooks, kyc, users, ads, categories, cloudinary, search, booking, payment, reviews, chat, message
+from app.models import *
+from app.api.websockets.chat import manager, websocket_endpoint
 from app.core.config import settings
 from datetime import datetime
 import socketio
@@ -39,7 +41,14 @@ app.include_router(cloudinary.router, prefix="/api", tags=["cloudinary"])
 app.include_router(search.router, prefix="/search", tags=["search"])
 app.include_router(booking.router, prefix="/booking", tags=["booking"])
 app.include_router(payment.router, prefix="/payment", tags=["payments"])
-app.include_router(reviews.router, prefix="/reviews", tags=["reviews"]) 
+app.include_router(reviews.router, prefix="/reviews", tags=["reviews"])
+app.include_router(chat.router, prefix="/api/chats", tags=["chats"])
+app.include_router(message.router, prefix="/api/chats", tags=["messages"])
+
+# WebSocket endpoint
+@app.websocket("/ws/chat/{user_id}")
+async def chat_websocket(websocket: WebSocket, user_id: int):
+    await websocket_endpoint(websocket, user_id)
 
 @app.get("/health")
 def health_check():

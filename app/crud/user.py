@@ -8,6 +8,10 @@ from app.utils.logger import logger
 from app.models.freelancer_profile import FreelancerProfile
 
 class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
+    def get_by_id(self, db: Session, *, id: int) -> Optional[User]:
+        logger.info("Getting user by id", extra={"id": id})
+        return db.query(User).filter(User.id == id).first()
+
     def get_by_clerk_id(self, db: Session, *, clerk_id: str) -> Optional[User]:
         logger.info("Getting user by clerk id", extra={"clerk_id": clerk_id})
         return db.query(User).filter(User.clerk_id == clerk_id).first()
@@ -33,9 +37,6 @@ class CRUDUser(CRUDBase[User, UserCreate, UserUpdate]):
         db.refresh(db_obj)
         logger.info("User updated successfully", extra={"db_obj": db_obj})
         return db_obj
-
-    def get_by_freelancer_id(self, db: Session, freelancer_id: str) -> User:
-        return db.query(User).filter(User.freelancer_id == freelancer_id).first()
 
     def get_user_by_freelancer_id(self, db: Session, freelancer_id: int) -> User:
         """

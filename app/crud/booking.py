@@ -242,9 +242,28 @@ def get_freelancer_bookings(db: Session, clerk_id: str) -> List[BookingResponse]
     # Convert the bookings to the response format
     response_bookings = []
     for booking in bookings:
-        # Get the freelancer user
-        freelancer_user = db.query(User).join(FreelancerProfile).filter(FreelancerProfile.id == booking.ad.freelancer_id).first()
+        # Eager load necessary relationships if not already loaded by the query
+        # (Assuming the query in get_freelancer_bookings loads them - check that if issues persist)
         
+        # Get the freelancer profile (needed for freelancer details)
+        freelancer_profile = db.query(FreelancerProfile).filter(FreelancerProfile.id == booking.ad.freelancer_id).first()
+        freelancer_user = db.query(User).filter(User.id == freelancer_profile.user_id).first() if freelancer_profile else None
+        
+        # Safely parse ad images
+        ad_images = []
+        if isinstance(booking.ad.images, str):
+            try:
+                parsed_images = json.loads(booking.ad.images)
+                if isinstance(parsed_images, list):
+                    ad_images = parsed_images
+                else:
+                    logger.warning("Parsed ad images is not a list", extra={"ad_id": booking.ad.id, "raw_images": booking.ad.images})
+            except json.JSONDecodeError:
+                logger.warning("Failed to decode ad images JSON string", extra={"ad_id": booking.ad.id, "raw_images": booking.ad.images})
+        elif isinstance(booking.ad.images, list):
+            ad_images = booking.ad.images
+
+        # Convert to response format
         response_booking = {
             "id": str(booking.id),
             "ad_id": str(booking.ad_id),
@@ -256,21 +275,21 @@ def get_freelancer_bookings(db: Session, clerk_id: str) -> List[BookingResponse]
             "notes": booking.notes,
             "created_at": booking.created_at,
             "updated_at": booking.updated_at,
-            "payment": booking.payment,
+            "payment": booking.payment, # Assuming payment is loaded
             "ad": {
                 "id": str(booking.ad.id),
                 "title": booking.ad.title,
                 "description": booking.ad.description,
                 "price": booking.ad.price,
-                "categories": [cat.name for cat in booking.ad.categories],
+                "categories": [cat.name for cat in booking.ad.categories], # Assuming categories are loaded
                 "freelancer_id": str(booking.ad.freelancer_id),
                 "status": booking.ad.status,
                 "travel_distance": booking.ad.travel_distance,
                 "created_at": booking.ad.created_at,
                 "updated_at": booking.ad.updated_at,
-                "images": []
+                "images": ad_images # Use the parsed images list
             },
-            "client": {
+            "client": { # Assuming client (user) is loaded
                 "id": str(booking.user.id),
                 "clerk_id": booking.user.clerk_id,
                 "email": booking.user.email,
@@ -279,19 +298,21 @@ def get_freelancer_bookings(db: Session, clerk_id: str) -> List[BookingResponse]
                 "profile_image_url": booking.user.profile_image_url,
                 "is_active": booking.user.is_active,
                 "created_at": booking.user.created_at,
-                "updated_at": booking.user.updated_at
+                "updated_at": booking.user.updated_at,
+                # Add location if needed in response schema
+                # "location": booking.user.location 
             },
-            "freelancer": {
-                "id": str(freelancer_user.id),
-                "clerk_id": freelancer_user.clerk_id,
-                "email": freelancer_user.email,
-                "first_name": freelancer_user.first_name,
-                "last_name": freelancer_user.last_name,
-                "profile_image_url": freelancer_user.profile_image_url,
-                "is_active": freelancer_user.is_active,
-                "created_at": freelancer_user.created_at,
-                "updated_at": freelancer_user.updated_at,
-                "location": freelancer_profile.location
+            "freelancer": { # Using fetched freelancer details
+                "id": str(freelancer_user.id) if freelancer_user else None,
+                "clerk_id": freelancer_user.clerk_id if freelancer_user else None,
+                "email": freelancer_user.email if freelancer_user else None,
+                "first_name": freelancer_user.first_name if freelancer_user else None,
+                "last_name": freelancer_user.last_name if freelancer_user else None,
+                "profile_image_url": freelancer_user.profile_image_url if freelancer_user else None,
+                "is_active": freelancer_user.is_active if freelancer_user else None,
+                "created_at": freelancer_user.created_at if freelancer_user else None,
+                "updated_at": freelancer_user.updated_at if freelancer_user else None,
+                "location": freelancer_profile.location if freelancer_profile else None
             }
         }
         response_bookings.append(response_booking)
@@ -333,6 +354,20 @@ def get_booking_details(db: Session, booking_id: int, current_user: User) -> Dic
     # Get the freelancer user
     freelancer_user = db.query(User).join(FreelancerProfile).filter(FreelancerProfile.id == booking.ad.freelancer_id).first()
     
+    # Safely parse ad images
+    ad_images = []
+    if isinstance(booking.ad.images, str):
+        try:
+            parsed_images = json.loads(booking.ad.images)
+            if isinstance(parsed_images, list):
+                ad_images = parsed_images
+            else:
+                logger.warning("Parsed ad images is not a list", extra={"ad_id": booking.ad.id, "raw_images": booking.ad.images})
+        except json.JSONDecodeError:
+            logger.warning("Failed to decode ad images JSON string", extra={"ad_id": booking.ad.id, "raw_images": booking.ad.images})
+    elif isinstance(booking.ad.images, list):
+        ad_images = booking.ad.images
+        
     # Convert to response format
     response_booking = {
         "id": str(booking.id),
@@ -357,7 +392,7 @@ def get_booking_details(db: Session, booking_id: int, current_user: User) -> Dic
             "travel_distance": booking.ad.travel_distance,
             "created_at": booking.ad.created_at,
             "updated_at": booking.ad.updated_at,
-            "images": []
+            "images": ad_images # Use the parsed images list
         },
         "client": {
             "id": str(booking.user.id),

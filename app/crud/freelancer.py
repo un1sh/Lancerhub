@@ -1,23 +1,34 @@
 from sqlalchemy.orm import Session, joinedload # Import joinedload
-from typing import Optional, List
+from typing import Optional, List, Union, Dict, Any
 import json # Import json
+from sqlalchemy import func, desc # Import func for sum and desc for ordering
 
 from app.crud.base import CRUDBase
 from app.crud.user import user_crud # Import user_crud
 from app.models.freelancer_profile import FreelancerProfile
 from app.models.category import Category
 from app.models.ad import Ad # Import Ad
-from app.models.kyc import KYC # Added
+from app.models.kyc import KYC # Import KYC
 from app.schemas.freelancer import FreelancerProfileCreate, FreelancerProfileUpdate, AdBase # Added AdBase if used in create/update implicitly
 from app.models.freelancer_category import freelancer_category_association # Added
 from app.utils.logger import logger
+from app.models.booking import Booking, BookingStatus # Import Booking models
+from app.models.payment import Payment, PaymentStatus
 
 class CRUDFreelancerProfile(CRUDBase[FreelancerProfile, FreelancerProfileCreate, FreelancerProfileUpdate]):
     
     def get_by_user_id(self, db: Session, *, user_id: int) -> Optional[FreelancerProfile]:
-        # Placeholder for actual implementation if needed
         logger.info("Getting freelancer profile by user_id", extra={"user_id": user_id})
-        return db.query(FreelancerProfile).filter(FreelancerProfile.user_id == user_id).first()
+        profile = db.query(FreelancerProfile).filter(FreelancerProfile.user_id == user_id).first()
+        
+        # Ensure kyc_verified has a valid value
+        if profile and profile.kyc_verified is None:
+            profile.kyc_verified = "not verified"
+            db.commit()
+            db.refresh(profile)
+            logger.info("Updated null kyc_verified value", extra={"user_id": user_id})
+        
+        return profile
         
     def get_by_username(self, db: Session, *, username: str) -> Optional[FreelancerProfile]:
         """Get freelancer profile by username, eagerly loading related data."""
@@ -43,103 +54,92 @@ class CRUDFreelancerProfile(CRUDBase[FreelancerProfile, FreelancerProfileCreate,
             .first()
         )
         
+        # Ensure kyc_verified has a valid value
+        if freelancer_profile and freelancer_profile.kyc_verified is None:
+            freelancer_profile.kyc_verified = "not verified"
+            db.commit()
+            db.refresh(freelancer_profile)
+            logger.info("Updated null kyc_verified value", extra={"username": username})
+        
+        # Log finding the profile (or not)
         if freelancer_profile:
              logger.info("Found freelancer profile by username", extra={"username": username, "profile_id": freelancer_profile.id})
-             # Ensure ads.images are loaded as lists if stored as JSON
-             if freelancer_profile.ads:
-                 for ad in freelancer_profile.ads:
-                     if isinstance(ad.images, str):
-                         try:
-                             ad.images = json.loads(ad.images)
-                         except json.JSONDecodeError:
-                             ad.images = []
-                             logger.warning("Failed to decode ad images JSON", extra={"ad_id": ad.id})
         else:
             logger.info("No freelancer profile found for user", extra={"username": username, "user_id": user.id})
-
+            
         return freelancer_profile
         
     def get(self, db: Session, id: int) -> Optional[FreelancerProfile]: # Changed id type hint to int if it's always int
         logger.info("Getting freelancer profile by id", extra={"id": id})
         # Use options for consistency if details are needed, otherwise simple query is fine
-        return db.query(FreelancerProfile).filter(FreelancerProfile.id == id).first()
+        profile = db.query(FreelancerProfile).filter(FreelancerProfile.id == id).first()
+        
+        # Ensure kyc_verified has a valid value
+        if profile and profile.kyc_verified is None:
+            profile.kyc_verified = "not verified"
+            db.commit()
+            db.refresh(profile)
+            logger.info("Updated null kyc_verified value", extra={"profile_id": profile.id})
+        
+        return profile
 
     def _get_kyc_status(self, db: Session, user_id: int) -> str:
-        """Fetch the KYC status for a given user."""
-        logger.info("Getting KYC status for user", extra={"user_id": user_id})
-        kyc = db.query(KYC).filter(KYC.user_id == user_id).first()
-        # Return actual status or a default like 'not_verified'
-        return kyc.verification_status if kyc else "not_verified"
+        """
+        Fetch the KYC status directly from the kyc_verifications table.
+        Returns "not verified" if no KYC record exists.
+        """
+        logger.info("Getting KYC status from kyc_verifications table", extra={"user_id": user_id})
+        
+        # Get the most recent KYC record for this user
+        kyc = db.query(KYC).filter(KYC.user_id == user_id).order_by(desc(KYC.created_at)).first()
+        
+        if not kyc:
+            logger.info("No KYC record found for user", extra={"user_id": user_id})
+            return "not verified"
+        
+        logger.info(f"Found KYC record with status: {kyc.verification_status}", extra={"user_id": user_id, "kyc_id": kyc.id})
+        return kyc.verification_status
 
     def create_with_user(self, db: Session, *, obj_in: FreelancerProfileCreate, user_id: int) -> FreelancerProfile:
-        logger.info("Creating freelancer profile", extra={"user_id": user_id})
-        portfolio_url = str(obj_in.portfolio_url) if obj_in.portfolio_url else None
+        """Create a new freelancer profile, handling categories and KYC verification status."""
+        logger.info("Creating new freelancer profile", extra={"user_id": user_id})
+        
+        # Check KYC status
         kyc_status = self._get_kyc_status(db, user_id)
-
-        db_obj_data = obj_in.model_dump(exclude_unset=True)
-        db_obj_data['user_id'] = user_id
-        db_obj_data['portfolio_url'] = portfolio_url
-        db_obj_data['kyc_verified'] = kyc_status
         
-        # Remove category_names as it's not a direct column
-        category_names = db_obj_data.pop('categories', [])
+        # Create dict of Freelancer Profile data excluding category_names
+        data = {k: v for k, v in obj_in.dict().items() if k != 'category_names'}
+        data['user_id'] = user_id
+        data['kyc_verified'] = kyc_status
         
-        db_obj = FreelancerProfile(**db_obj_data)
+        # Create new Freelancer Profile
+        db_obj = FreelancerProfile(**data)
         db.add(db_obj)
-        db.commit() # Commit here to get db_obj.id for association
+        db.commit()
         db.refresh(db_obj)
         
-        logger.info("Freelancer profile base created", extra={"profile_id": db_obj.id})
-
-        # Associate categories (skills) with the profile
-        if category_names:
-            self.associate_categories(db, freelancer_profile=db_obj, category_names=category_names)
+        # Handle categories if provided
+        if obj_in.category_names:
+            self.associate_categories(db, freelancer_profile=db_obj, category_names=obj_in.category_names)
             # We need to commit again after associations if associate_categories doesn't commit
             db.commit()
             db.refresh(db_obj) # Refresh again to load categories relationship if needed
-
+        
         logger.info("Freelancer profile created successfully", extra={"profile_id": db_obj.id})
         return db_obj
 
-    def update(self, db: Session, *, db_obj: FreelancerProfile, obj_in: FreelancerProfileUpdate) -> FreelancerProfile:
-        update_data = obj_in.model_dump(exclude_unset=True)
-        logger.info("Updating freelancer profile", extra={"profile_id": db_obj.id, "update_data": update_data})
+    def update(self, db: Session, *, db_obj: FreelancerProfile, obj_in: Union[FreelancerProfileUpdate, Dict[str, Any]]) -> FreelancerProfile:
+        """Update a freelancer profile with proper KYC status handling."""
+        logger.info("Updating freelancer profile", extra={"profile_id": db_obj.id})
         
-        # Handle category update separately
-        category_names = update_data.pop('categories', None)
+        # Check if we need to update KYC status from the table
+        if isinstance(obj_in, dict) and 'kyc_verified' not in obj_in:
+            obj_in['kyc_verified'] = self._get_kyc_status(db, db_obj.user_id)
+        elif isinstance(obj_in, FreelancerProfileUpdate) and obj_in.kyc_verified is None:
+            obj_in.kyc_verified = self._get_kyc_status(db, db_obj.user_id)
         
-        # Perform standard field updates (inherited from base or done manually)
-        # Using manual loop here based on freelancerprofile.py logic
-        obj_data = json.loads(db_obj.json()) # Or use Pydantic's model_dump
-        for field in obj_data:
-            if field in update_data:
-                value = update_data[field]
-                if field == "portfolio_url" and value:
-                    value = str(value)
-                setattr(db_obj, field, value)
-
-        # Sync the kyc_verified field with the KYC status
-        kyc_status = self._get_kyc_status(db, db_obj.user_id)
-        db_obj.kyc_verified = kyc_status
-        logger.info("Synced KYC status", extra={"profile_id": db_obj.id, "kyc_status": kyc_status})
-        
-        db.add(db_obj)
-        db.commit() # Commit standard field updates and KYC status
-        db.refresh(db_obj)
-
-        # Update categories if provided
-        if category_names is not None:
-            logger.info("Updating categories", extra={"profile_id": db_obj.id, "categories": category_names})
-            # Clear existing categories
-            db_obj.categories.clear()
-            db.commit() # Commit the clear operation
-            # Associate new categories
-            self.associate_categories(db, freelancer_profile=db_obj, category_names=category_names)
-            db.commit() # Commit category associations
-            db.refresh(db_obj) # Refresh to load new categories relationship
-
-        logger.info("Freelancer profile updated successfully", extra={"profile_id": db_obj.id})
-        return db_obj
+        # Call base class update method
+        return super().update(db, db_obj=db_obj, obj_in=obj_in)
 
     def associate_categories(self, db: Session, *, freelancer_profile: FreelancerProfile, category_names: List[str]):
         logger.info("Associating categories", extra={
@@ -171,5 +171,86 @@ class CRUDFreelancerProfile(CRUDBase[FreelancerProfile, FreelancerProfileCreate,
         removed_obj = super().remove(db, id=id)
         logger.info("Freelancer profile removed successfully", extra={"id": id})
         return removed_obj
+
+    def get_dashboard_stats(self, db: Session, *, freelancer_id: int) -> dict:
+        """Calculate and return dashboard statistics for a freelancer."""
+        logger.info("Calculating dashboard stats", extra={"freelancer_id": freelancer_id})
+
+        # 1. Total Services (Ads)
+        total_services = db.query(Ad).filter(Ad.freelancer_id == freelancer_id).count()
+        logger.info("Counted total services", extra={"freelancer_id": freelancer_id, "count": total_services})
+
+        # 2. Active Bookings (including Pending)
+        active_bookings = (
+            db.query(Booking)
+            .join(Ad, Booking.ad_id == Ad.id)
+            .filter(
+                Ad.freelancer_id == freelancer_id,
+                # Count both active and pending bookings
+                Booking.status.in_([BookingStatus.active, BookingStatus.pending]) 
+            )
+            .count()
+        )
+        logger.info("Counted active and pending bookings", extra={"freelancer_id": freelancer_id, "count": active_bookings})
+
+        # 3. Total Earnings
+        # Sum payment amounts linked to completed bookings for this freelancer's ads
+        total_earnings_query = (
+            db.query(func.sum(Payment.amount).label("total"))
+            .join(Booking, Payment.id == Booking.payment_id)
+            .join(Ad, Booking.ad_id == Ad.id)
+            .filter(
+                Ad.freelancer_id == freelancer_id,
+                Booking.status == BookingStatus.completed, # Only count earnings from completed bookings
+                Payment.status == PaymentStatus.completed # Ensure payment was successful
+            )
+            .scalar() # Get the single sum value
+        )
+        total_earnings = total_earnings_query if total_earnings_query is not None else 0.0
+        logger.info("Calculated total earnings", extra={"freelancer_id": freelancer_id, "total": total_earnings})
+
+        return {
+            "totalServices": total_services,
+            "activeBookings": active_bookings,
+            "totalEarnings": round(total_earnings, 2) # Round to 2 decimal places
+        }
+
+    def sync_kyc_status(self, db: Session, *, user_id: int) -> Optional[FreelancerProfile]:
+        """
+        Sync KYC verification status from kyc_verifications table to freelancer profile.
+        Call this when KYC status changes.
+        """
+        logger.info("Syncing KYC status for freelancer profile", extra={"user_id": user_id})
+        
+        # Get freelancer profile
+        profile = self.get_by_user_id(db, user_id=user_id)
+        if not profile:
+            logger.warning("No freelancer profile found for user", extra={"user_id": user_id})
+            return None
+        
+        # Get current KYC status directly from the verification table
+        kyc = db.query(KYC).filter(KYC.user_id == user_id).order_by(desc(KYC.created_at)).first()
+        
+        if kyc:
+            logger.info(f"Found KYC record with status: {kyc.verification_status}", 
+                      extra={"user_id": user_id, "kyc_id": kyc.id})
+            kyc_status = kyc.verification_status
+        else:
+            logger.info("No KYC record found for user, setting status to 'not verified'", 
+                      extra={"user_id": user_id})
+            kyc_status = "not verified"
+        
+        # Update the status
+        profile.kyc_verified = kyc_status
+        db.commit()
+        db.refresh(profile)
+        
+        logger.info("KYC status synced for freelancer profile", extra={
+            "user_id": user_id, 
+            "profile_id": profile.id, 
+            "kyc_status": kyc_status
+        })
+        
+        return profile
 
 freelancer_profile_crud = CRUDFreelancerProfile(FreelancerProfile) 

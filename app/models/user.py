@@ -1,6 +1,9 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean, func
-from sqlalchemy.orm import relationship
-from app.db.base_class import Base
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, text
+from sqlalchemy.orm import relationship, backref
+from sqlalchemy.dialects.postgresql import UUID
+from datetime import datetime
+import uuid
+from app.db.base import Base
 
 class User(Base):
     __tablename__ = "users"
@@ -11,10 +14,10 @@ class User(Base):
     first_name = Column(String)
     last_name = Column(String)
     profile_image_url = Column(String)
-    username = Column(String, unique=True)
+    username = Column(String, unique=True, index=True, nullable=False)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    created_at = Column(DateTime(timezone=True), server_default=text('CURRENT_TIMESTAMP'))
+    updated_at = Column(DateTime(timezone=True), server_default=text('CURRENT_TIMESTAMP'), onupdate=text('CURRENT_TIMESTAMP'))
 
     # Relationship to FreelancerProfile
     freelancerprofile = relationship("FreelancerProfile", back_populates="user", uselist=False, cascade="all, delete-orphan")
@@ -30,3 +33,5 @@ class User(Base):
 
     # Relationship to Reviews
     reviews = relationship("Review", back_populates="user")
+
+    # Chat relationship will be set up from the Message side

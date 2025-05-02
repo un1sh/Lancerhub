@@ -1,4 +1,4 @@
-from app.db.base_class import Base
+from app.db.base import Base
 
 # Import all models here to ensure they are registered with SQLAlchemy
 from app.models.user import User
@@ -10,10 +10,12 @@ from app.models.payment import Payment, PaymentStatus
 from app.models.availability import FreelancerSpecificAvailability
 from app.models.category import Category
 from app.models.review import Review
+from app.models.admin_user import AdminUser
+from app.models.chat import Chat
+from app.models.message import Message
 
 # This ensures all models are registered with SQLAlchemy
 __all__ = [
-    "Base",
     "User",
     "FreelancerProfile",
     "KYC",
@@ -24,5 +26,10 @@ __all__ = [
     "PaymentStatus",
     "FreelancerSpecificAvailability",
     "Category",
-    "Review"
+    "Review",
+    "AdminUser",
+    "Chat",
+    "Message"
 ]
+
+# No need for additional configuration - we'll use string references in the models

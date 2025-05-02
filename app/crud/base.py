@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.utils.logger import logger
-from app.db.base_class import Base
+from app.db.base import Base
 from pydantic import HttpUrl
 
 ModelType = TypeVar("ModelType", bound=Base)

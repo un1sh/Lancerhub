@@ -156,7 +156,7 @@ class CRUDReview(CRUDBase[Review, ReviewCreate, ReviewUpdate]):
         return removed_review
 
     def get_freelancer_ratings(self, db: Session, *, freelancer_id: int) -> dict:
-        """Get all reviews for a freelancer, calculate stats, and return structured data."""
+        """Get all reviews for a freelancer, calculate stats (including distribution), and return structured data."""
         logger.info("Getting ratings for freelancer", extra={"freelancer_id": freelancer_id})
 
         # 1. Find all ad IDs for the freelancer
@@ -165,7 +165,7 @@ class CRUDReview(CRUDBase[Review, ReviewCreate, ReviewUpdate]):
 
         if not ad_ids:
             logger.info("No ads found for freelancer, returning empty ratings", extra={"freelancer_id": freelancer_id})
-            return {"total_ratings": 0, "average_rating": 0.0, "reviews": []}
+            return {"total_ratings": 0, "average_rating": 0.0, "rating_distribution": {"5": 0, "4": 0, "3": 0, "2": 0, "1": 0}, "reviews": []}
 
         logger.info("Found ad IDs for freelancer", extra={"freelancer_id": freelancer_id, "ad_ids": ad_ids})
 
@@ -173,7 +173,8 @@ class CRUDReview(CRUDBase[Review, ReviewCreate, ReviewUpdate]):
         reviews = (
             db.query(Review)
             .filter(Review.ad_id.in_(ad_ids))
-            .options(joinedload(Review.user)) # Eager load user
+            .options(joinedload(Review.user)) 
+            .order_by(Review.created_at.desc()) # Optional: Order reviews, newest first
             .all()
         )
         logger.info("Fetched reviews for freelancer ads", extra={"freelancer_id": freelancer_id, "review_count": len(reviews)})
@@ -181,19 +182,31 @@ class CRUDReview(CRUDBase[Review, ReviewCreate, ReviewUpdate]):
         # 3. Calculate stats
         total_ratings = len(reviews)
         average_rating = 0.0
+        rating_distribution = {"5": 0, "4": 0, "3": 0, "2": 0, "1": 0}
+
         if total_ratings > 0:
-            ratings = [review.rating for review in reviews]
-            average_rating = round(mean(ratings), 2) # Calculate average and round
+            ratings = []
+            for review in reviews:
+                rating = int(round(review.rating)) # Round to nearest int for distribution keys
+                ratings.append(review.rating) # Keep original for average
+                if 1 <= rating <= 5:
+                    rating_distribution[str(rating)] += 1
+                else:
+                    logger.warning("Review found with out-of-bounds rating", extra={"review_id": review.id, "rating": review.rating})
+            
+            average_rating = round(mean(ratings), 2) 
             logger.info("Calculated ratings stats", extra={
                 "freelancer_id": freelancer_id,
                 "total_ratings": total_ratings,
-                "average_rating": average_rating
+                "average_rating": average_rating,
+                "distribution": rating_distribution
             })
         
         return {
             "total_ratings": total_ratings,
             "average_rating": average_rating,
-            "reviews": reviews # Return the ORM objects, Pydantic will convert in the endpoint
+            "rating_distribution": rating_distribution, # Add distribution
+            "reviews": reviews # Keep the list of review objects
         }
 
 review_crud = CRUDReview(Review) 

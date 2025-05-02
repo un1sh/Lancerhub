@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, Date, Boolean, UniqueConstraint
 from sqlalchemy.orm import relationship
-from app.db.base_class import Base
+from app.db.base import Base
 
 class FreelancerSpecificAvailability(Base):
     """
@@ -14,6 +14,7 @@ class FreelancerSpecificAvailability(Base):
     date = Column(Date, nullable=False)
     time_slot = Column(String, nullable=False)  # Format: "HH:MM"
     is_available = Column(Boolean, default=True)
+
     
     # Relationship with User model
     freelancer = relationship("User", back_populates="specific_availability")
