@@ -43,7 +43,7 @@ def upgrade():
         'fk_freelancer_profile_id',
         'freelancerprofile_category_association',
         'freelancerprofiles',
-        ['freelancer_profile_id'],
+        ['freelancerprofile_id'],
         ['id'],
         ondelete='CASCADE'
     )

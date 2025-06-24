@@ -7,7 +7,6 @@ psycopg2-binary>=2.9.6
 alembic>=1.11.1
 python-dotenv>=1.0.0
 svix>=1.8.0
-socketio
 python-socketio
 sqlalchemy
 alembic
@@ -19,3 +18,4 @@ boto3
 emails
 cloudinary
 jose
+pydantic[email]

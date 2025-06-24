@@ -53,6 +53,9 @@ def upgrade():
     )
     op.create_index(op.f('ix_bookings_id'), 'bookings', ['id'], unique=False)
 
+    op.execute("CREATE TYPE paymentstatus AS ENUM ('pending', 'completed', 'failed')")
+    op.execute("CREATE TYPE bookingstatus AS ENUM ('pending', 'confirmed', 'cancelled', 'completed')")
+
     # Cast the string columns to their respective enum types
     op.execute('ALTER TABLE payments ALTER COLUMN status TYPE paymentstatus USING status::paymentstatus')
     op.execute('ALTER TABLE bookings ALTER COLUMN status TYPE bookingstatus USING status::bookingstatus')

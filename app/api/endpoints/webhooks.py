@@ -98,8 +98,11 @@ async def handle_webhook(request: Request, db: Session = Depends(get_db)):
                 detail="No primary email address found"
             )
 
+        if not username:
+            username = first_name + last_name
         # Create user in database
         user_in = UserCreate(
+            id=1234,
             clerk_id=user_id,
             email=primary_email,
             first_name=first_name,

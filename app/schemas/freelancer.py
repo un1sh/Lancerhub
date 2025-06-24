@@ -8,7 +8,7 @@ from app.schemas.review import ReviewResponse
 class FreelancerProfileBase(BaseModel):
     bio: Optional[str] = None
     location: Optional[str] = None  # Store as "lat,lng" string
-    portfolio_url: Optional[HttpUrl] = None  # Expect a valid URL
+    portfolio_url: Optional[str] = None  # Expect a valid URL
     category_names: Optional[List[str]] = None  # List of category names (skills)
     experience: Optional[int] = None  # Years of experience
     kyc_verified: Optional[str] = "not verified"  # KYC status as string enum: "verified", "pending", "not verified"
@@ -21,7 +21,7 @@ class FreelancerProfileCreate(FreelancerProfileBase):
 class FreelancerProfileUpdate(BaseModel):
     bio: Optional[str] = None
     location: Optional[str] = None  # Store as "lat,lng" string
-    portfolio_url: Optional[HttpUrl] = None  # Expect a valid URL
+    portfolio_url: Optional[str] = None  # Expect a valid URL
     category_names: Optional[List[str]] = None  # List of category names (skills)
     experience: Optional[int] = None  # Years of experience
     kyc_verified: Optional[str] = None  # KYC status
@@ -34,7 +34,7 @@ class FreelancerProfileResponse(BaseModel):
     freelancer_id: str  # Add freelancer_id field
     bio: Optional[str] = None
     location: Optional[str] = None
-    portfolio_url: Optional[HttpUrl] = None
+    portfolio_url: Optional[str] = None
     rating: Optional[float] = None
     total_reviews: Optional[int] = None
     categories: List[str] = []
